@@ -15,14 +15,17 @@ from elftools.elf.elffile import ELFFile
 
 bootloader_id, version = sys.argv[1:]
 flash = bootloader_id.split("-", 2)[1]
+repo_root = Path(__file__).resolve().parents[1]
 build = Path("build")
-out = Path(__file__).resolve().parents[1] / "shared-bl"
-out.mkdir(exist_ok=True)
+out = repo_root / "dist" / bootloader_id
+out.mkdir(parents=True, exist_ok=True)
 parts = json.loads((build / "flasher_args.json").read_text())
 config = Path("sdkconfig").read_text()
 image = (build / "esp-bootloader.bin").read_bytes()
 settings = parts["flash_settings"]
 assert settings["flash_size"].lower() == flash
+embedded_version = image[48:80].split(b"\0", 1)[0].decode("ascii")
+assert embedded_version == version[:31], f"Embedded version {embedded_version!r} != {version[:31]!r}"
 assert image[288:].startswith(f"ESPHUB2/bootloader/{bootloader_id}\0bootloader-ota-v2\0".encode())
 # Check the linked firmware.
 # An MQTT client configured for TLS can still link ESP-IDF's default WS transport.
@@ -38,12 +41,12 @@ unexpected = sorted(s for s in symbols if s.startswith(("esp_transport_ws_", "es
 assert not unexpected, f"WebSocket implementation linked: {unexpected}"
 required = {"esp_transport_ssl_init", "esp_mqtt_client_start", "esp_http_client_perform", "eh_hub_host_valid"}
 assert required <= symbols, f"Missing native transport or hostname validation: {required - symbols}"
-print(f"{bootloader_id} {build}: {len(image)} bytes, SHA-256 {sha256(image).hexdigest()}; ELF transport checks passed")
+print(f"{bootloader_id} {version}: {len(image)} bytes, SHA-256 {sha256(image).hexdigest()}; ELF transport checks passed")
 
 # The table the build flashed is generated from the shared layout for this flash size.
 table_csv = re.search(r'^CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="([^"]+)"$', config, re.M)[1]
 table_csv = (Path.cwd() / table_csv).resolve()
-assert table_csv == Path(__file__).resolve().parents[1] / "firmware/partitions" / f"{flash}.csv", table_csv
+assert table_csv == repo_root / "partitions" / f"{flash}.csv", table_csv
 with table_csv.open() as f:
     rows = {row[0]: row for row in csv.reader(f, skipinitialspace=True)
             if len(row) >= 5 and not row[0].startswith("#")}

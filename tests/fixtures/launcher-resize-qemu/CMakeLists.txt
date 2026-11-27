@@ -1,5 +1,21 @@
 cmake_minimum_required(VERSION 3.16)
 set(COMPONENTS main)
-list(APPEND EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}/../../../firmware/components/eh_agent")
+get_filename_component(ESPHUB_REPO_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE)
+if(DEFINED ENV{EH_SDK_DIR} AND NOT "$ENV{EH_SDK_DIR}" STREQUAL "")
+    get_filename_component(EH_AGENT_DIR "$ENV{EH_SDK_DIR}" ABSOLUTE)
+elseif(NOT DEFINED EH_AGENT_DIR OR "${EH_AGENT_DIR}" STREQUAL "")
+    file(STRINGS "${ESPHUB_REPO_ROOT}/sdk.version" _eh_sdk_tag LIMIT_COUNT 1)
+    string(STRIP "${_eh_sdk_tag}" _eh_sdk_tag)
+    if("${_eh_sdk_tag}" STREQUAL "")
+        message(FATAL_ERROR "Missing SDK tag in sdk.version")
+    endif()
+    set(EH_AGENT_DIR "${CMAKE_BINARY_DIR}/eh_agent")
+    include(FetchContent)
+    FetchContent_Populate(eh_agent
+        GIT_REPOSITORY https://github.com/esphub-ai/esphub-sdk.git
+        GIT_TAG "${_eh_sdk_tag}"
+        SOURCE_DIR "${EH_AGENT_DIR}")
+endif()
+list(APPEND EXTRA_COMPONENT_DIRS "${EH_AGENT_DIR}")
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 project(launcher-resize-probe)

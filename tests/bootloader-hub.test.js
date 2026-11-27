@@ -1,15 +1,32 @@
 import test from "node:test";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
-test("native hub hostname validation and one-shot bootloader selection", () => {
-  const dir = mkdtempSync(join(tmpdir(), "esphub-usb-"));
-  const component = "firmware/components/eh_agent";
+function resolveSdkDir(scratch) {
+  if (process.env.EH_SDK_DIR) return resolve(process.env.EH_SDK_DIR);
+  const sibling = resolve("../esphub-sdk");
+  if (existsSync(join(sibling, "include/eh_agent.h"))) return sibling;
+  const tag = readFileSync("sdk.version", "utf8").trim();
+  const dir = join(scratch, "eh_agent");
+  execFileSync("git", [
+    "clone",
+    "--depth",
+    "1",
+    "--branch",
+    tag,
+    "https://github.com/esphub-ai/esphub-sdk.git",
+    dir,
+  ]);
+  return dir;
+}
+
+test("one-shot bootloader selection and USB app handoff", () => {
+  const dir = mkdtempSync(join(tmpdir(), "esphub-bl-boot-"));
   try {
-    // The SDK hostname validator and the Launcher entrypoint run natively.
-    // Substitute only ESP-IDF types and flash access.
+    const sdkDir = resolveSdkDir(dir);
+    // The Launcher entrypoint runs natively against small ESP-IDF header stand-ins.
     for (const [file, contents] of Object.entries({
       "esp_err.h":
         "#include <stdint.h>\ntypedef int esp_err_t;\n#define ESP_OK 0\n#include <assert.h>\n#define ESP_ERROR_CHECK(e) assert((e) == ESP_OK)\nconst char *esp_err_to_name(esp_err_t);\n",
@@ -28,26 +45,14 @@ test("native hub hostname validation and one-shot bootloader selection", () => {
     )
       .trim()
       .split(/\s+/);
-    const exe = join(dir, "usb-test");
-    const flags = [
+    const exe = join(dir, "boot-test");
+    execFileSync("cc", [
       "-std=c11",
       "-Werror",
       "-I" + dir,
-      "-I" + component + "/include",
-      "-Ifirmware/bootloader/common/main",
-    ];
-    execFileSync("cc", [
-      ...flags,
-      component + "/src/eh_hub.c",
-      "tests/fixtures/bootloader-hub/hub-host.c",
-      ...cjson,
-      "-o",
-      exe,
-    ]);
-    execFileSync(exe);
-    execFileSync("cc", [
-      ...flags,
-      "firmware/bootloader/common/main/main.c",
+      "-I" + join(sdkDir, "include"),
+      "-Icommon/main",
+      "common/main/main.c",
       "tests/fixtures/bootloader-hub/boot.c",
       ...cjson,
       "-o",

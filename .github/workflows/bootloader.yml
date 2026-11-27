@@ -1,0 +1,183 @@
+name: Bootloader
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: Bootloader variant ID (leave blank to build all variants)
+        type: string
+        required: false
+      version:
+        description: Override version (semver or 7-40 char lowercase hex SHA; defaults to 12-char commit SHA)
+        type: string
+        required: false
+      promote:
+        description: Promote built versions to current release (main branch only)
+        type: boolean
+        default: false
+        required: false
+
+permissions: {contents: read}
+
+concurrency:
+  group: >-
+    bootloader-${{
+      github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) ||
+      (github.ref == 'refs/heads/main' && 'main') ||
+      format('run-{0}', github.run_id)
+    }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  plan:
+    name: Plan bootloader builds
+    runs-on: ubuntu-24.04
+    outputs:
+      variants: ${{ steps.plan.outputs.variants }}
+      variant_ids: ${{ steps.plan.outputs.variant_ids }}
+      version: ${{ steps.plan.outputs.version }}
+      promote: ${{ steps.plan.outputs.promote }}
+      sdk_tag: ${{ steps.plan.outputs.sdk_tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - id: plan
+        run: node scripts/plan-bootloaders.mjs
+
+  host-tests:
+    name: Host tests
+    needs: plan
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        with:
+          repository: esphub-ai/esphub-sdk
+          ref: ${{ needs.plan.outputs.sdk_tag }}
+          path: .ci/eh_agent
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq pkg-config libcjson-dev
+      - name: Run host and publishing tests
+        env:
+          EH_SDK_DIR: ${{ github.workspace }}/.ci/eh_agent
+        run: npm test
+
+  qemu-resize:
+    name: QEMU resize probe (ESP-IDF 5.4.1, esp32s3)
+    needs: plan
+    runs-on: ubuntu-24.04
+    container: espressif/idf:v5.4.1
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Install QEMU
+        shell: bash
+        run: |
+          apt-get update -qq && apt-get install -y -qq libglib2.0-0 libpixman-1-0 libsdl2-2.0-0 libslirp0 libgcrypt20
+          . "$IDF_PATH/export.sh" >/dev/null
+          python "$IDF_PATH/tools/idf_tools.py" install qemu-xtensa
+      - name: Build and run the resize probe
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh" >/dev/null
+          cd tests/fixtures/launcher-resize-qemu
+          idf.py -B "$RUNNER_TEMP/resize-qemu" -D SDKCONFIG="$RUNNER_TEMP/resize-qemu.sdkconfig" -D IDF_TARGET=esp32s3 build
+          python verify.py "$RUNNER_TEMP/resize-qemu"
+
+  build:
+    name: Build ${{ matrix.item.variant }}
+    needs: plan
+    if: needs.plan.outputs.variants != '[]'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        item: ${{ fromJSON(needs.plan.outputs.variants) }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - name: Compile bootloader set
+        env:
+          IDF_IMAGE: ${{ matrix.item.container }}
+          VARIANT: ${{ matrix.item.variant }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work \
+            -e VARIANT -e VERSION -e GITHUB_SHA \
+            "$IDF_IMAGE" bash scripts/build-bootloader.sh
+      - name: Check launcher image size
+        env:
+          VARIANT: ${{ matrix.item.variant }}
+        run: |
+          size=$(stat --format=%s "dist/$VARIANT/launcher.bin")
+          limit=$((0x140000))  # 1.25 MiB per launcher slot
+          echo "$VARIANT: $size / $limit bytes"
+          if (( size > limit )); then
+            echo "::error::$VARIANT exceeds the launcher limit by $((size - limit)) bytes"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bl-${{ matrix.item.variant }}
+          path: dist/${{ matrix.item.variant }}/
+          if-no-files-found: error
+      - name: Upload bootloader version via EspHub API
+        if: >-
+          ${{ github.repository == 'esphub-ai/esphub-bootloader' &&
+              (github.event_name != 'pull_request' ||
+               github.event.pull_request.head.repo.full_name == github.repository) }}
+        env:
+          CLERK_MACHINE_SECRET_KEY: ${{ secrets.CLERK_MACHINE_SECRET_KEY }}
+          ESPHUB_API_URL: ${{ vars.ESPHUB_API_URL || 'https://api.esphub.ai' }}
+          VARIANT: ${{ matrix.item.variant }}
+          PROMOTE: ${{ needs.plan.outputs.promote }}
+        run: |
+          if [ -z "$CLERK_MACHINE_SECRET_KEY" ]; then
+            if [ "$PROMOTE" = "true" ]; then
+              echo "::error::Missing CLERK_MACHINE_SECRET_KEY secret"
+              exit 1
+            fi
+            echo "Skipping API upload: CLERK_MACHINE_SECRET_KEY is unavailable in this context"
+            exit 0
+          fi
+          node scripts/publish-bootloader.mjs upload --id "$VARIANT" --dir "dist/$VARIANT"
+
+  promote:
+    name: Promote current bootloader releases
+    needs: [plan, host-tests, qemu-resize, build]
+    if: >-
+      ${{ !cancelled() &&
+          needs.plan.outputs.promote == 'true' &&
+          needs.plan.outputs.variants != '[]' &&
+          needs.host-tests.result == 'success' &&
+          needs.qemu-resize.result == 'success' &&
+          needs.build.result == 'success' &&
+          github.repository == 'esphub-ai/esphub-bootloader' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - name: Mark built versions as current release
+        env:
+          CLERK_MACHINE_SECRET_KEY: ${{ secrets.CLERK_MACHINE_SECRET_KEY }}
+          ESPHUB_API_URL: ${{ vars.ESPHUB_API_URL || 'https://api.esphub.ai' }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          VARIANT_IDS: ${{ needs.plan.outputs.variant_ids }}
+        run: |
+          node scripts/publish-bootloader.mjs promote \
+            --version "$VERSION" \
+            --variants-json "$VARIANT_IDS"

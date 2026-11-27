@@ -14,7 +14,7 @@ test("Launcher empty LittleFS roots match lfs_format for every 64 KiB capacity",
   try {
     const exe = join(dir, "roots");
     execFileSync("cc", ["-std=c11", "-Wall", "-Wextra", "-Werror",
-      "-Itests/fixtures/littlefs-root", "-Ifirmware/bootloader/common/main",
+      "-Itests/fixtures/littlefs-root", "-Icommon/main",
       "tests/fixtures/littlefs-root/roots.c", "-o", exe]);
     const roots = execFileSync(exe, { maxBuffer: 1 << 20 });
     assert.equal(roots.length, 470 * 256);

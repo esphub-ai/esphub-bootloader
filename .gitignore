@@ -1,0 +1,8 @@
+node_modules/
+dist/
+build/
+sdkconfig
+sdkconfig.old
+managed_components/
+__pycache__/
+*.pyc
