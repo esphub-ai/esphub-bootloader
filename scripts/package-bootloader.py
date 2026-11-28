@@ -41,7 +41,12 @@ unexpected = sorted(s for s in symbols if s.startswith(("esp_transport_ws_", "es
 assert not unexpected, f"WebSocket implementation linked: {unexpected}"
 required = {"esp_transport_ssl_init", "esp_mqtt_client_start", "esp_http_client_perform", "eh_hub_host_valid"}
 assert required <= symbols, f"Missing native transport or hostname validation: {required - symbols}"
-print(f"{bootloader_id} {version}: {len(image)} bytes, SHA-256 {sha256(image).hexdigest()}; ELF transport checks passed")
+with (build / "bootloader/bootloader.elf").open("rb") as bl_elf:
+    bl_symbols = {symbol.name for symbol in ELFFile(bl_elf).get_section_by_name(".symtab").iter_symbols()
+                  if symbol["st_shndx"] != "SHN_UNDEF"}
+required_bl = {"__wrap_bootloader_flash_xmc_startup", "bootloader_flash_xmc_startup"}
+assert required_bl <= bl_symbols, f"Missing bootloader XMC compat wrapper: {required_bl - bl_symbols}"
+print(f"{bootloader_id} {version}: {len(image)} bytes, SHA-256 {sha256(image).hexdigest()}; ELF transport and bootloader checks passed")
 
 # The table the build flashed is generated from the shared layout for this flash size.
 table_csv = re.search(r'^CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="([^"]+)"$', config, re.M)[1]
