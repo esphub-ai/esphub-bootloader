@@ -33,6 +33,7 @@ void app_main(void)
     ESP_ERROR_CHECK(eh_cmd_register("app", "start the installed application", start_app));
     ESP_ERROR_CHECK(eh_op_register("install", launcher_install));
     ESP_ERROR_CHECK(eh_op_register("resize_app", resize_app));
+    ESP_ERROR_CHECK(eh_op_register("set_layout", set_layout));
     ESP_ERROR_CHECK(eh_agent_start());
     report_layout();
     usb_console_start();
