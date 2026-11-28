@@ -11,6 +11,7 @@ void report_layout(void) {}
 void reconcile_resize(void) {}
 esp_err_t launcher_install(const cJSON *a, cJSON *r, char *e, size_t n) { return ESP_OK; }
 esp_err_t resize_app(const cJSON *a, cJSON *r, char *e, size_t n) { return ESP_OK; }
+esp_err_t set_layout(const cJSON *a, cJSON *r, char *e, size_t n) { return ESP_OK; }
 static bool hold, bootable;
 static unsigned selections, consoles, scheduled;
 static jmp_buf reboot;
