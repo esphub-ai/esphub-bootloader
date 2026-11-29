@@ -122,10 +122,10 @@ jobs:
           VARIANT: ${{ matrix.item.variant }}
         run: |
           size=$(stat --format=%s "dist/$VARIANT/launcher.bin")
-          limit=$((0x100000))  # 1 MiB per launcher slot
+          limit=1000000  # Launcher budget; each slot is 1 MiB (1048576 bytes)
           echo "$VARIANT: $size / $limit bytes"
           if (( size > limit )); then
-            echo "::error::$VARIANT exceeds the launcher limit by $((size - limit)) bytes"
+            echo "::error::$VARIANT exceeds the 1,000,000-byte launcher budget by $((size - limit)) bytes"
             exit 1
           fi
       - uses: actions/upload-artifact@v4

@@ -59,6 +59,9 @@ launcher, standby, app, nvs = (rows[key] for key in ("launcher_a", "launcher_b",
 assert launcher[1:3] == ["app", "ota_0"] and standby[1:3] == ["app", "ota_1"] and app[1:3] == ["app", "ota_2"]
 assert nvs[1:3] == ["data", "nvs"]
 assert len(image) <= min(int(launcher[4], 0), int(standby[4], 0))
+# Budget below the 1 MiB slot: the slot size of shipped devices never grows, so keep a reserve.
+LAUNCHER_BUDGET = 1_000_000
+assert len(image) <= LAUNCHER_BUDGET, f"{bootloader_id}: launcher.bin is {len(image)} bytes, over the {LAUNCHER_BUDGET}-byte budget"
 
 files = {name: int(offset, 0) for offset, name in parts["flash_files"].items()}
 assert files["partition_table/partition-table.bin"] == 0x8000
