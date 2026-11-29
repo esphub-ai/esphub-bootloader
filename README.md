@@ -9,8 +9,8 @@ Shared bootloader sets for [EspHub](https://github.com/esphub-ai/esphub). Every 
 ## Layout
 
 - `common/` — shared CMake entrypoint, default sdkconfig, and Launcher sources (`main.c`, `resize.c`, `usb_console.c`, `littlefs_root.h`).
-- `variants/<id>/` — one directory per bootloader profile (`esp32-*`, `esp32c5-*`, `esp32c6-*`, `esp32c61-*`, `esp32s3-*`, `esp32s31-*`).
-- `partitions/` — 8 MiB, 16 MiB, and 32 MiB A/B Launcher partition tables.
+- `variants/<id>/` — one directory per bootloader profile (`esp32-*`, `esp32c3-*`, `esp32c5-*`, `esp32c6-*`, `esp32c61-*`, `esp32s3-*`, `esp32s31-*`).
+- `partitions/` — 4 MiB, 8 MiB, 16 MiB, and 32 MiB A/B Launcher partition tables.
 - `sdk.version` — pinned [esphub-sdk](https://github.com/esphub-ai/esphub-sdk) git tag fetched automatically via CMake `FetchContent`.
 - `scripts/` — build, validation/packaging, CI planning, and Clerk M2M API publishing scripts.
 
