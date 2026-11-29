@@ -26,7 +26,7 @@ Each variant fetches `esphub-ai/esphub-sdk` at the tag in `sdk.version` automati
 VARIANT=esp32s3-16mb VERSION=0.0.0-dev bash scripts/build-bootloader.sh
 ```
 
-The build validates sdkconfig options, ELF transport symbols, partition layout, embedded Launcher image profile, and slot size (<= 1 MiB), then writes `bootloader.bin`, `partition-table.bin`, `launcher.bin`, and `build.json` into `dist/<variant>/`.
+The build validates sdkconfig options, ELF transport symbols, partition layout, embedded Launcher image profile, and the Launcher size budget (<= 1,000,000 bytes; each slot is 1 MiB, and the remaining 48 KiB is a reserve that shipped devices keep), then writes `bootloader.bin`, `partition-table.bin`, `launcher.bin`, and `build.json` into `dist/<variant>/`.
 
 ## Tests
 

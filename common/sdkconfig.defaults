@@ -19,6 +19,10 @@ CONFIG_MQTT_TRANSPORT_WEBSOCKET_SECURE=n
 # Phones send long request headers, beyond the 512-byte default.
 CONFIG_ESP_WIFI_SOFTAP_SUPPORT=y
 CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024
+# The station joins open, WPA2 and WPA3-SAE networks by SSID/password; the hotspot is open.
+CONFIG_ESP_WIFI_ENTERPRISE_SUPPORT=n
+CONFIG_ESP_WIFI_ENABLE_WPA3_OWE_STA=n
+CONFIG_ESP_WIFI_SOFTAP_SAE_SUPPORT=n
 
 # The bootloader streams USB bytes with a fixed console configuration and log level.
 CONFIG_VFS_SUPPORT_TERMIOS=n
