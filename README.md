@@ -4,7 +4,7 @@ Shared bootloader sets for [EspHub](https://github.com/esphub-ai/esphub). Every 
 
 - the ESP-IDF second-stage bootloader (`bootloader.bin`),
 - the partition table (`partition-table.bin`), and
-- the EspHub Launcher (`launcher.bin`), which handles OTA installation, live app/LittleFS partition resizing, BLE Wi-Fi provisioning, and the local USB console.
+- the EspHub Launcher (`launcher.bin`), which handles OTA installation, live app/LittleFS partition resizing, Wi-Fi setup over its setup hotspot, and the local USB console.
 
 ## Layout
 
@@ -14,6 +14,10 @@ Shared bootloader sets for [EspHub](https://github.com/esphub-ai/esphub). Every 
 - `sdk.version` — pinned [esphub-sdk](https://github.com/esphub-ai/esphub-sdk) git tag fetched automatically via CMake `FetchContent`.
 - `scripts/` — build, validation/packaging, CI planning, and Clerk M2M API publishing scripts.
 
+## Wi-Fi setup
+
+The Launcher joins the saved networks. With none saved, or after a minute without a Hub session, it also opens an open hotspot named `EspHub-XXXX` and closes it once the Hub session is up. A phone opens its captive-portal page; scripts and agents send the same JSON operations as the USB console's `EH-WIFI <json>` to `POST http://192.168.4.1/api`. The SDK README ("Bootloader setup hotspot") documents the API.
+
 ## Build locally
 
 Each variant fetches `esphub-ai/esphub-sdk` at the tag in `sdk.version` automatically during CMake configure (set `EH_SDK_DIR=/path/to/eh_agent` to use a local checkout):
@@ -22,7 +26,7 @@ Each variant fetches `esphub-ai/esphub-sdk` at the tag in `sdk.version` automati
 VARIANT=esp32s3-16mb VERSION=0.0.0-dev bash scripts/build-bootloader.sh
 ```
 
-The build validates sdkconfig options, ELF transport symbols, partition layout, embedded Launcher image profile, and slot size (<= 1.25 MiB), then writes `bootloader.bin`, `partition-table.bin`, `launcher.bin`, and `build.json` into `dist/<variant>/`.
+The build validates sdkconfig options, ELF transport symbols, partition layout, embedded Launcher image profile, and slot size (<= 1 MiB), then writes `bootloader.bin`, `partition-table.bin`, `launcher.bin`, and `build.json` into `dist/<variant>/`.
 
 ## Tests
 

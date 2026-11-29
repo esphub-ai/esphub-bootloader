@@ -13,7 +13,7 @@ esp_err_t launcher_install(const cJSON *a, cJSON *r, char *e, size_t n) { return
 esp_err_t resize_app(const cJSON *a, cJSON *r, char *e, size_t n) { return ESP_OK; }
 esp_err_t set_layout(const cJSON *a, cJSON *r, char *e, size_t n) { return ESP_OK; }
 static bool hold, bootable;
-static unsigned selections, consoles, scheduled;
+static unsigned selections, consoles, scheduled, wifi;
 static jmp_buf reboot;
 static eh_cmd_handler_t usb_app;
 
@@ -42,12 +42,13 @@ esp_err_t eh_cmd_register(const char *name, const char *help, eh_cmd_handler_t f
 esp_err_t eh_op_register(const char *name, eh_op_handler_t fn) { return ESP_OK; }
 esp_err_t eh_install_op(const cJSON *args, cJSON *data, char *err, size_t len) { return ESP_OK; }
 esp_err_t eh_agent_start(void) { return ESP_OK; }
+esp_err_t eh_manage_wifi(void) { ++wifi; return ESP_OK; }
 void usb_console_start(void) { ++consoles; }
 
 int main(void) {
     hold = bootable = true;
     app_main();
-    assert(!hold && selections == 0 && consoles == 1);
+    assert(!hold && selections == 0 && consoles == 1 && wifi == 1);
     if (!setjmp(reboot)) {
         app_main();
         assert(0 && "next boot should start the app");
@@ -55,7 +56,7 @@ int main(void) {
     assert(selections == 1 && consoles == 1);
     bootable = false;
     app_main();
-    assert(selections == 2 && consoles == 2);
+    assert(selections == 2 && consoles == 2 && wifi == 2);
     assert(usb_app(0, NULL, NULL) != 0 && scheduled == 0);
     bootable = true;
     assert(usb_app(0, NULL, NULL) == 0 && scheduled == 1);
