@@ -35,6 +35,7 @@ void app_main(void)
     ESP_ERROR_CHECK(eh_op_register("resize_app", resize_app));
     ESP_ERROR_CHECK(eh_op_register("set_layout", set_layout));
     ESP_ERROR_CHECK(eh_agent_start());
+    ESP_ERROR_CHECK(eh_manage_wifi());
     report_layout();
     usb_console_start();
 }

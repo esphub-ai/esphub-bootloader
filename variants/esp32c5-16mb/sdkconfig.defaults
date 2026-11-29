@@ -7,5 +7,5 @@ CONFIG_LOG_DEFAULT_LEVEL_ERROR=y
 CONFIG_ESP_WIFI_ENTERPRISE_SUPPORT=n
 CONFIG_ESP_WIFI_ENABLE_WPA3_OWE_STA=n
 
-# Spend the diagnostic string budget on OTA repartitioning; BLE provisioning stays enabled.
+# Spend the diagnostic string budget on OTA repartitioning.
 CONFIG_ESP_ERR_TO_NAME_LOOKUP=n

@@ -35,7 +35,7 @@ test("one-shot bootloader selection and USB app handoff", () => {
       "esp_ota_ops.h": '#include "esp_partition.h"\nconst esp_partition_t *esp_ota_get_running_partition(void);',
       "esp_http_client.h":
         "typedef struct esp_http_client *esp_http_client_handle_t;\n",
-      "sdkconfig.h": "#define CONFIG_EH_BLE_WIFI 1\n",
+      "sdkconfig.h": "#define CONFIG_EH_SOFTAP_WIFI 1\n",
     }))
       writeFileSync(join(dir, file), "#pragma once\n" + contents);
     const cjson = execFileSync(
