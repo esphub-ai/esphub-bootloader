@@ -39,7 +39,7 @@ function makeBuildFixture({ version = "a1b2c3d4e5f6", launcherId = id } = {}) {
     flash_mode: "dio",
     flash_size: "16MB",
     flash_freq: "80m",
-    app_offset: 0x2a0000,
+    app_offset: 0x220000,
     nvs_offset: 0x9000,
     nvs_size: 0x6000,
     files: Object.fromEntries(
