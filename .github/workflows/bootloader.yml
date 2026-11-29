@@ -122,7 +122,7 @@ jobs:
           VARIANT: ${{ matrix.item.variant }}
         run: |
           size=$(stat --format=%s "dist/$VARIANT/launcher.bin")
-          limit=$((0x140000))  # 1.25 MiB per launcher slot
+          limit=$((0x100000))  # 1 MiB per launcher slot
           echo "$VARIANT: $size / $limit bytes"
           if (( size > limit )); then
             echo "::error::$VARIANT exceeds the launcher limit by $((size - limit)) bytes"
