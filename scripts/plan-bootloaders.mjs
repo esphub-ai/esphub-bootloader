@@ -66,8 +66,8 @@ export function discoverBootloaders(ref, cwd = process.cwd()) {
     const parsed = variantPattern.exec(variant);
     if (!parsed) throw Error("Invalid bootloader variant directory: " + variant);
     const [, target, flash] = parsed;
-    if (Number(flash) < 8)
-      throw Error("EspHub requires at least 8 MiB Flash: " + path);
+    if (Number(flash) < 4)
+      throw Error("EspHub requires at least 4 MiB Flash: " + path);
     const partition = `partitions/${flash}mb.csv`;
     if (!files.has(partition))
       throw Error(`Missing partition table ${partition} for ${variant}`);

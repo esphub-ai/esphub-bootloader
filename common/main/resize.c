@@ -213,7 +213,7 @@ esp_err_t launcher_install(const cJSON *args, cJSON *result, char *error, size_t
         image->valuedouble > tl.app_size) {
         snprintf(error, error_len, "Image %lu bytes, app slot %lu, maximum after resize %lu",
                  (unsigned long)image->valuedouble, (unsigned long)tl.app_size,
-                 (unsigned long)((tl.tail_size - 2 * SECTOR) & ~(APP_ALIGNMENT - 1)));
+                 (unsigned long)(tl.tail_size & ~(APP_ALIGNMENT - 1)));
         return ESP_ERR_INVALID_SIZE;
     }
     if (kind && !strcmp(kind, "partition")) {
