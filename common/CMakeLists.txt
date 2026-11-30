@@ -43,6 +43,7 @@ if(NOT CONFIG_EH_LAUNCHER OR
    NOT "${CONFIG_ESPTOOLPY_FLASHSIZE}" STREQUAL "${variant_flash}" OR
    CONFIG_SPIRAM OR
    (variant_bus STREQUAL "-uart" AND NOT CONFIG_ESP_CONSOLE_UART_DEFAULT) OR
+   (IDF_TARGET STREQUAL "esp32s2" AND variant_bus STREQUAL "" AND NOT CONFIG_ESP_CONSOLE_USB_CDC) OR
    (variant_bus STREQUAL "-opi" AND NOT CONFIG_ESPTOOLPY_FLASHMODE_OPI))
     message(FATAL_ERROR "Use a clean sdkconfig for bootloader variant '${ESPHUB_BL}'.")
 endif()

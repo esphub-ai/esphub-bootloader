@@ -8,7 +8,7 @@ import {
   shouldPromote,
 } from "../scripts/plan-bootloaders.mjs";
 
-test("discoverBootloaders finds all 23 variants and assigns expected ESP-IDF containers", () => {
+test("discoverBootloaders finds all 25 variants and assigns expected ESP-IDF containers", () => {
   const variants = discoverBootloaders("HEAD");
   const names = Object.keys(variants).sort();
   assert.deepEqual(names, [
@@ -25,6 +25,8 @@ test("discoverBootloaders finds all 23 variants and assigns expected ESP-IDF con
     "esp32c6-8mb",
     "esp32c61-16mb",
     "esp32c61-4mb",
+    "esp32s2-4mb",
+    "esp32s2-4mb-uart",
     "esp32s3-16mb",
     "esp32s3-16mb-uart",
     "esp32s3-32mb",
