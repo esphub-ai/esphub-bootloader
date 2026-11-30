@@ -15,6 +15,7 @@
 #if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
 #include "driver/usb_serial_jtag.h"
 #include "driver/usb_serial_jtag_vfs.h"
+#include "hal/usb_serial_jtag_ll.h"
 #elif CONFIG_ESP_CONSOLE_UART
 #include "driver/uart.h"
 #include "driver/uart_vfs.h"
@@ -100,6 +101,10 @@ static void console_task(void *arg)
 void usb_console_start(void)
 {
 #if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+    /* Clear stale interrupt enables (e.g. SOF_INT_ENA left set by ESP32-C61 ROM
+     * download mode across RTS reset) before installing the IDF driver, whose
+     * ISR only clears SERIAL_IN_EMPTY and SERIAL_OUT_RECV_PKT. */
+    usb_serial_jtag_ll_disable_intr_mask(USB_SERIAL_JTAG_LL_INTR_MASK);
     usb_serial_jtag_driver_config_t cfg = USB_SERIAL_JTAG_DRIVER_CONFIG_DEFAULT();
     if (usb_serial_jtag_driver_install(&cfg) != ESP_OK) {
         ESP_LOGW(TAG, "usb serial driver install failed; USB console unavailable");
