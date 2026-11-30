@@ -117,7 +117,7 @@ void usb_console_start(void)
         return;
     }
     uart_vfs_dev_use_driver(CONFIG_ESP_CONSOLE_UART_NUM);
-#else
+#elif !CONFIG_ESP_CONSOLE_USB_CDC
     return;
 #endif
     setvbuf(stdin, NULL, _IONBF, 0);
