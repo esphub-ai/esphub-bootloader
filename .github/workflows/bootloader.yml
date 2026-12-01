@@ -73,9 +73,13 @@ jobs:
         run: npm test
 
   qemu-resize:
-    name: QEMU resize probe (ESP-IDF 5.4.1, esp32s3)
+    name: QEMU resize probe (${{ matrix.layout }}, ESP-IDF 5.4.1)
     needs: plan
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        layout: [factory, current, legacy]
     container: espressif/idf:v5.4.1
     steps:
       - uses: actions/checkout@v4
@@ -88,11 +92,19 @@ jobs:
           python "$IDF_PATH/tools/idf_tools.py" install qemu-xtensa
       - name: Build and run the resize probe
         shell: bash
+        env:
+          LAYOUT: ${{ matrix.layout }}
         run: |
           . "$IDF_PATH/export.sh" >/dev/null
           cd tests/fixtures/launcher-resize-qemu
-          idf.py -B "$RUNNER_TEMP/resize-qemu" -D SDKCONFIG="$RUNNER_TEMP/resize-qemu.sdkconfig" -D IDF_TARGET=esp32s3 build
+          defaults=sdkconfig.defaults
+          if [ "$LAYOUT" != factory ]; then defaults="$defaults;sdkconfig.$LAYOUT"; fi
+          idf.py -B "$RUNNER_TEMP/resize-qemu" -D SDKCONFIG="$RUNNER_TEMP/resize-qemu.sdkconfig" -D "SDKCONFIG_DEFAULTS=$defaults" -D IDF_TARGET=esp32s3 build
           python verify.py "$RUNNER_TEMP/resize-qemu"
+          if [ "$LAYOUT" = factory ]; then
+            python "$IDF_PATH/components/partition_table/gen_esp32part.py" --flash-size 8MB current-8mb.csv "$RUNNER_TEMP/current-8mb.bin"
+            python verify.py "$RUNNER_TEMP/resize-qemu" --table-override "$RUNNER_TEMP/current-8mb.bin"
+          fi
 
   build:
     name: Build ${{ matrix.item.variant }}
@@ -122,10 +134,10 @@ jobs:
           VARIANT: ${{ matrix.item.variant }}
         run: |
           size=$(stat --format=%s "dist/$VARIANT/launcher.bin")
-          limit=1000000  # Launcher budget; each slot is 1 MiB (1048576 bytes)
+          limit=983040  # 960 KiB; future images must fit the smallest shipped Launcher slot
           echo "$VARIANT: $size / $limit bytes"
           if (( size > limit )); then
-            echo "::error::$VARIANT exceeds the 1,000,000-byte launcher budget by $((size - limit)) bytes"
+            echo "::error::$VARIANT exceeds the 983,040-byte launcher budget by $((size - limit)) bytes"
             exit 1
           fi
       - uses: actions/upload-artifact@v4

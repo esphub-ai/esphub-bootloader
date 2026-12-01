@@ -11,27 +11,47 @@ Shared bootloader sets for [EspHub](https://github.com/esphub-ai/esphub). Every 
 - `common/` — shared CMake entrypoint, default sdkconfig, and Launcher sources (`main.c`, `resize.c`, `usb_console.c`, `littlefs_root.h`).
 - `variants/<id>/` — one directory per bootloader profile (`esp32-*`, `esp32c3-*`, `esp32c5-*`, `esp32c6-*`, `esp32c61-*`, `esp32s3-*`, `esp32s31-*`).
 - `partitions/` — 4 MiB, 8 MiB, 16 MiB, and 32 MiB A/B Launcher partition tables.
-- `sdk.version` — pinned [esphub-sdk](https://github.com/esphub-ai/esphub-sdk) git tag fetched automatically via CMake `FetchContent`.
+- `sdk.version` — pinned [esphub-sdk](https://github.com/esphub-ai/esphub-sdk) git ref (release tag or immutable commit SHA) fetched automatically via CMake `FetchContent`.
 - `scripts/` — build, validation/packaging, CI planning, and Clerk M2M API publishing scripts.
 
 ## Wi-Fi setup
 
 The Launcher joins the saved networks. With none saved, or after a minute without a Hub session, it also opens an open hotspot named `EspHub-XXXX` and closes it once the Hub session is up. A phone opens its captive-portal page; scripts and agents send the same JSON operations as the USB console's `EH-WIFI <json>` to `POST http://192.168.4.1/api`. The SDK README ("Bootloader setup hotspot") documents the API.
 
+Launcher networking is IPv4-only, including DNS, Hub MQTT and HTTPS downloads. TLS certificate verification and the common CA bundle remain enabled. Launcher diagnostics retain the operation context and print ESP-IDF errors as hexadecimal codes (for example, `0x103`); the error-name tables are disabled. Existing log levels and normal SDK application diagnostics are unchanged.
+
+## Factory layout and existing devices
+
+New factory installs reserve **960 KiB (983,040 bytes)** per Launcher:
+
+| Partition | Offset | Size |
+|---|---:|---:|
+| `launcher_a` | `0x20000` | `0xf0000` |
+| `launcher_b` | `0x110000` | `0xf0000` |
+| `app` | `0x200000` | Previous app size + `0x20000` |
+
+This recovers **128 KiB** for the application in every flash capacity. NVS, OTA metadata, PHY data and the default LittleFS offset/size stay unchanged; 4 MB boards still use the full tail for the app without a default filesystem.
+
+This is a **factory flash-layout change**, not an automatic migration. Updating only the Launcher via OTA preserves the device's actual partition table, including older 1 MiB or 2 MiB Launcher slots. App OTA selects the device's actual `app` partition, so a compatible standalone `app.bin` does not need rebuilding solely because the factory app offset changed. Applications with hard-coded flash addresses or custom partition dependencies still require their own checks.
+
+**Do not flash just the new partition table onto an existing device.** Its old Launcher B and app bytes remain at their old addresses. Changing that prefix requires a consistent full factory/provisioning flash, with explicit consent for any erase and backup/restore of required configuration/data; the current OTA/layout operations do not implement a lossless prefix migration. Raw app-only USB commands must use the installed device's actual app offset, not assume either `0x200000` or `0x220000`. The Hub's factory flash plan obtains offsets from the selected bootloader set metadata.
+
+New 960 KiB slots cannot accept older Launcher images larger than 983,040 bytes (including the previously published C5/C6 images). OTA checks the actual slot capacity and rejects those downgrades. Every future Launcher build is capped at 983,040 bytes, even when updating an older device with larger slots.
+
 ## Build locally
 
-Each variant fetches `esphub-ai/esphub-sdk` at the tag in `sdk.version` automatically during CMake configure (set `EH_SDK_DIR=/path/to/eh_agent` to use a local checkout):
+Each variant fetches `esphub-ai/esphub-sdk` at the git ref in `sdk.version` automatically during CMake configure (set `EH_SDK_DIR=/path/to/eh_agent` to use a local checkout):
 
 ```bash
 VARIANT=esp32s3-16mb VERSION=0.0.0-dev bash scripts/build-bootloader.sh
 ```
 
-The build validates sdkconfig options, ELF transport symbols, partition layout, embedded Launcher image profile, and the Launcher size budget (<= 1,000,000 bytes; each slot is 1 MiB, and the remaining 48 KiB is a reserve that shipped devices keep), then writes `bootloader.bin`, `partition-table.bin`, `launcher.bin`, and `build.json` into `dist/<variant>/`.
+The build validates sdkconfig options, ELF transport symbols, absence of IPv6 implementation and error-name tables, partition layout, embedded Launcher image profile, and the Launcher size budget (<= 983,040 bytes, the 960 KiB factory slot capacity), then writes `bootloader.bin`, `partition-table.bin`, `launcher.bin`, and `build.json` into `dist/<variant>/`.
 
 ## Tests
 
-- `npm test` runs the host C tests (`bootloader-hub`, `littlefs-root`) and the Node.js tests for planning and M2M publishing. Requires Node.js 24, a C compiler, `pkg-config`, and `libcjson-dev`.
-- `tests/fixtures/launcher-resize-qemu/verify.py` builds the live partition resize probe with ESP-IDF 5.4.1 and runs three cold boots in QEMU (`esp32s3`).
+- `npm test` runs the host C tests (`bootloader-hub`, `littlefs-root`) and the Node.js tests for factory partition boundaries, planning and M2M publishing. Requires Node.js 24, a C compiler, `pkg-config`, and `libcjson-dev`.
+- The QEMU matrix runs three Launcher resize cold boots followed by an App cold boot against the new factory layout, the previously published 1 MiB-slot layout and the legacy 2 MiB-slot layout (`esp32s3`, ESP-IDF 5.4.1). It also boots the exact factory-compiled app image using the old 1 MiB-slot table. Each run verifies that tail resizing preserves the installed Launcher prefix and application image, and that the App boots from the installed table's actual address.
 
 ## CI & Release Flow
 

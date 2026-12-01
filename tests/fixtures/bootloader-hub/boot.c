@@ -1,5 +1,7 @@
 #include <assert.h>
 #include <setjmp.h>
+#include <stdarg.h>
+#include <stdio.h>
 #include <string.h>
 #include "esp_ota_ops.h"
 #include "eh_agent.h"
@@ -13,6 +15,8 @@ esp_err_t launcher_install(const cJSON *a, cJSON *r, char *e, size_t n) { return
 esp_err_t resize_app(const cJSON *a, cJSON *r, char *e, size_t n) { return ESP_OK; }
 esp_err_t set_layout(const cJSON *a, cJSON *r, char *e, size_t n) { return ESP_OK; }
 static bool hold, bootable;
+static esp_err_t selection_error = -1;
+static char output[96];
 static unsigned selections, consoles, scheduled, wifi;
 static jmp_buf reboot;
 static eh_cmd_handler_t usb_app;
@@ -29,11 +33,17 @@ const esp_partition_t *esp_ota_get_running_partition(void) {
     return &slot;
 }
 void esp_restart(void) { longjmp(reboot, 1); }
-esp_err_t eh_select_app(void) { ++selections; return bootable ? ESP_OK : -1; }
+esp_err_t eh_select_app(void) { ++selections; return bootable ? ESP_OK : selection_error; }
 void eh_schedule_reboot(uint32_t ms) { ++scheduled; }
 void eh_install_reconcile_boot(void) {}
-const char *esp_err_to_name(esp_err_t rc) { return "invalid app"; }
-int eh_outf(eh_out_t *out, const char *fmt, ...) { return 0; }
+/* Deliberately no esp_err_to_name stub: Launcher diagnostics must not depend on it. */
+int eh_outf(eh_out_t *out, const char *fmt, ...) {
+    va_list args;
+    va_start(args, fmt);
+    int written = vsnprintf(output, sizeof(output), fmt, args);
+    va_end(args);
+    return written;
+}
 esp_err_t eh_cmd_register(const char *name, const char *help, eh_cmd_handler_t fn) {
     assert(!strcmp(name, "app"));
     usb_app = fn;
@@ -58,6 +68,13 @@ int main(void) {
     app_main();
     assert(selections == 2 && consoles == 2 && wifi == 2);
     assert(usb_app(0, NULL, NULL) != 0 && scheduled == 0);
+    assert(!strcmp(output, "No bootable app: 0xffffffff"));
+    selection_error = 0x103;
+    assert(usb_app(0, NULL, NULL) != 0 && scheduled == 0);
+    assert(!strcmp(output, "No bootable app: 0x103"));
+    selection_error = 0x12345;
+    assert(usb_app(0, NULL, NULL) != 0 && scheduled == 0);
+    assert(!strcmp(output, "No bootable app: 0x12345"));
     bootable = true;
     assert(usb_app(0, NULL, NULL) == 0 && scheduled == 1);
 }

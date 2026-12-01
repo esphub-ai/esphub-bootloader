@@ -8,17 +8,14 @@ function resolveSdkDir(scratch) {
   if (process.env.EH_SDK_DIR) return resolve(process.env.EH_SDK_DIR);
   const sibling = resolve("../esphub-sdk");
   if (existsSync(join(sibling, "include/eh_agent.h"))) return sibling;
-  const tag = readFileSync("sdk.version", "utf8").trim();
+  const ref = readFileSync("sdk.version", "utf8").trim();
   const dir = join(scratch, "eh_agent");
+  execFileSync("git", ["init", "--quiet", dir]);
   execFileSync("git", [
-    "clone",
-    "--depth",
-    "1",
-    "--branch",
-    tag,
-    "https://github.com/esphub-ai/esphub-sdk.git",
-    dir,
+    "-C", dir, "fetch", "--depth", "1",
+    "https://github.com/esphub-ai/esphub-sdk.git", ref,
   ]);
+  execFileSync("git", ["-C", dir, "checkout", "--quiet", "--detach", "FETCH_HEAD"]);
   return dir;
 }
 

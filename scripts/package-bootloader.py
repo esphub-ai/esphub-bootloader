@@ -30,15 +30,19 @@ assert image[288:].startswith(f"ESPHUB2/bootloader/{bootloader_id}\0bootloader-o
 # Check the linked firmware.
 # An MQTT client configured for TLS can still link ESP-IDF's default WS transport.
 lines = set(config.splitlines())
-for key in ("CONFIG_MQTT_TRANSPORT_SSL", "CONFIG_ESP_HTTP_CLIENT_ENABLE_HTTPS"):
+for key in ("CONFIG_MQTT_TRANSPORT_SSL", "CONFIG_ESP_HTTP_CLIENT_ENABLE_HTTPS", "CONFIG_LWIP_IPV4"):
     assert f"{key}=y" in lines, f"Missing {key}"
-for key in ("CONFIG_WS_TRANSPORT", "CONFIG_MQTT_TRANSPORT_WEBSOCKET", "CONFIG_MQTT_TRANSPORT_WEBSOCKET_SECURE"):
+for key in ("CONFIG_WS_TRANSPORT", "CONFIG_MQTT_TRANSPORT_WEBSOCKET", "CONFIG_MQTT_TRANSPORT_WEBSOCKET_SECURE",
+            "CONFIG_LWIP_IPV6", "CONFIG_ESP_ERR_TO_NAME_LOOKUP", "CONFIG_MBEDTLS_ERROR_STRINGS"):
     assert f"{key}=y" not in lines, f"Unexpected {key}"
 with (build / "esp-bootloader.elf").open("rb") as elf:
     symbols = {symbol.name for symbol in ELFFile(elf).get_section_by_name(".symtab").iter_symbols()
                if symbol["st_shndx"] != "SHN_UNDEF"}
 unexpected = sorted(s for s in symbols if s.startswith(("esp_transport_ws_", "esp_websocket_client_")))
 assert not unexpected, f"WebSocket implementation linked: {unexpected}"
+unexpected = sorted(s for s in symbols if s.startswith(("ip6_", "icmp6_", "nd6_", "dhcp6_"))
+                    or s == "esp_err_msg_table")
+assert not unexpected, f"IPv6 implementation or error-name table linked: {unexpected}"
 required = {"esp_transport_ssl_init", "esp_mqtt_client_start", "esp_http_client_perform", "eh_hub_host_valid"}
 assert required <= symbols, f"Missing native transport or hostname validation: {required - symbols}"
 with (build / "bootloader/bootloader.elf").open("rb") as bl_elf:
@@ -58,9 +62,13 @@ with table_csv.open() as f:
 launcher, standby, app, nvs = (rows[key] for key in ("launcher_a", "launcher_b", "app", "nvs"))
 assert launcher[1:3] == ["app", "ota_0"] and standby[1:3] == ["app", "ota_1"] and app[1:3] == ["app", "ota_2"]
 assert nvs[1:3] == ["data", "nvs"]
+# New factory installs reserve 15 aligned 64 KiB pages per Launcher. OTA never
+# changes an existing device's prefix, so every future image must also fit these slots.
+LAUNCHER_BUDGET = 960 * 1024
+assert (int(launcher[3], 0), int(launcher[4], 0)) == (0x20000, LAUNCHER_BUDGET)
+assert (int(standby[3], 0), int(standby[4], 0)) == (0x110000, LAUNCHER_BUDGET)
+assert int(app[3], 0) == 0x200000
 assert len(image) <= min(int(launcher[4], 0), int(standby[4], 0))
-# Budget below the 1 MiB slot: the slot size of shipped devices never grows, so keep a reserve.
-LAUNCHER_BUDGET = 1_000_000
 assert len(image) <= LAUNCHER_BUDGET, f"{bootloader_id}: launcher.bin is {len(image)} bytes, over the {LAUNCHER_BUDGET}-byte budget"
 
 files = {name: int(offset, 0) for offset, name in parts["flash_files"].items()}
