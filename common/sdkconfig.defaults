@@ -29,6 +29,14 @@ CONFIG_VFS_SUPPORT_TERMIOS=n
 CONFIG_LOG_TAG_LEVEL_IMPL_NONE=y
 CONFIG_LOG_DYNAMIC_LEVEL_CONTROL=n
 
+# Launcher uplinks and the setup hotspot use IPv4. Keep TLS, but not the IPv6 stack.
+CONFIG_LWIP_IPV4=y
+CONFIG_LWIP_IPV6=n
+
+# Launcher diagnostics print numeric error codes instead of looking up error names.
+CONFIG_ESP_ERR_TO_NAME_LOOKUP=n
+CONFIG_MBEDTLS_ERROR_STRINGS=n
+
 # No Bluetooth. TLS is only a client (MQTT and HTTPS), and TLS 1.2 is enough for both.
 CONFIG_BT_ENABLED=n
 CONFIG_MBEDTLS_TLS_CLIENT_ONLY=y

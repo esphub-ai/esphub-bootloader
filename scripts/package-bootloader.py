@@ -30,15 +30,19 @@ assert image[288:].startswith(f"ESPHUB2/bootloader/{bootloader_id}\0bootloader-o
 # Check the linked firmware.
 # An MQTT client configured for TLS can still link ESP-IDF's default WS transport.
 lines = set(config.splitlines())
-for key in ("CONFIG_MQTT_TRANSPORT_SSL", "CONFIG_ESP_HTTP_CLIENT_ENABLE_HTTPS"):
+for key in ("CONFIG_MQTT_TRANSPORT_SSL", "CONFIG_ESP_HTTP_CLIENT_ENABLE_HTTPS", "CONFIG_LWIP_IPV4"):
     assert f"{key}=y" in lines, f"Missing {key}"
-for key in ("CONFIG_WS_TRANSPORT", "CONFIG_MQTT_TRANSPORT_WEBSOCKET", "CONFIG_MQTT_TRANSPORT_WEBSOCKET_SECURE"):
+for key in ("CONFIG_WS_TRANSPORT", "CONFIG_MQTT_TRANSPORT_WEBSOCKET", "CONFIG_MQTT_TRANSPORT_WEBSOCKET_SECURE",
+            "CONFIG_LWIP_IPV6", "CONFIG_ESP_ERR_TO_NAME_LOOKUP", "CONFIG_MBEDTLS_ERROR_STRINGS"):
     assert f"{key}=y" not in lines, f"Unexpected {key}"
 with (build / "esp-bootloader.elf").open("rb") as elf:
     symbols = {symbol.name for symbol in ELFFile(elf).get_section_by_name(".symtab").iter_symbols()
                if symbol["st_shndx"] != "SHN_UNDEF"}
 unexpected = sorted(s for s in symbols if s.startswith(("esp_transport_ws_", "esp_websocket_client_")))
 assert not unexpected, f"WebSocket implementation linked: {unexpected}"
+unexpected = sorted(s for s in symbols if s.startswith(("ip6_", "icmp6_", "nd6_", "dhcp6_"))
+                    or s == "esp_err_msg_table")
+assert not unexpected, f"IPv6 implementation or error-name table linked: {unexpected}"
 required = {"esp_transport_ssl_init", "esp_mqtt_client_start", "esp_http_client_perform", "eh_hub_host_valid"}
 assert required <= symbols, f"Missing native transport or hostname validation: {required - symbols}"
 with (build / "bootloader/bootloader.elf").open("rb") as bl_elf:

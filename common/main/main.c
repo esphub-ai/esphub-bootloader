@@ -10,7 +10,7 @@ static int start_app(int argc, char **argv, eh_out_t *out)
 {
     esp_err_t e = eh_select_app();
     if (e != ESP_OK) {
-        eh_outf(out, "No bootable app: %s", esp_err_to_name(e));
+        eh_outf(out, "No bootable app: 0x%x", (unsigned)e);
         return 1;
     }
     eh_schedule_reboot(300);
