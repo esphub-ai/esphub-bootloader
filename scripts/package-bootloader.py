@@ -62,9 +62,13 @@ with table_csv.open() as f:
 launcher, standby, app, nvs = (rows[key] for key in ("launcher_a", "launcher_b", "app", "nvs"))
 assert launcher[1:3] == ["app", "ota_0"] and standby[1:3] == ["app", "ota_1"] and app[1:3] == ["app", "ota_2"]
 assert nvs[1:3] == ["data", "nvs"]
+# New factory installs reserve 15 aligned 64 KiB pages per Launcher. OTA never
+# changes an existing device's prefix, so every future image must also fit these slots.
+LAUNCHER_BUDGET = 960 * 1024
+assert (int(launcher[3], 0), int(launcher[4], 0)) == (0x20000, LAUNCHER_BUDGET)
+assert (int(standby[3], 0), int(standby[4], 0)) == (0x110000, LAUNCHER_BUDGET)
+assert int(app[3], 0) == 0x200000
 assert len(image) <= min(int(launcher[4], 0), int(standby[4], 0))
-# Budget below the 1 MiB slot: the slot size of shipped devices never grows, so keep a reserve.
-LAUNCHER_BUDGET = 1_000_000
 assert len(image) <= LAUNCHER_BUDGET, f"{bootloader_id}: launcher.bin is {len(image)} bytes, over the {LAUNCHER_BUDGET}-byte budget"
 
 files = {name: int(offset, 0) for offset, name in parts["flash_files"].items()}

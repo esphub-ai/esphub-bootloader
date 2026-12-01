@@ -77,16 +77,26 @@ void app_main(void)
     const esp_partition_t *app = esp_partition_find_first(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_OTA_2, "app");
     const esp_partition_t *data = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_LITTLEFS, "data");
     assert(app && data && app->address + app->size == data->address);
+    const esp_partition_t *running = esp_ota_get_running_partition();
+    assert(running);
+    if (phase == 0) assert(!strcmp(running->label, "launcher_a"));
+    else assert(!strcmp(running->label, "app") && running->address == app->address);
     uint32_t flash;
     ESP_ERROR_CHECK(esp_flash_get_size(NULL, &flash));
     unsigned small_fs = flash - app->address - 5 * MIB;
     unsigned large_fs = small_fs + MIB;
     if (phase == 0) {
-        assert(app->size == 4 * MIB);
-        char error[160] = {0};
-        cJSON *args = cJSON_Parse("{\"kind\":\"app\",\"image_size\":4194305}"), *result = cJSON_CreateObject();
+        // Factory, current and legacy tables have different initial capacities.
+        const unsigned initial_app_size = app->size;
+        assert(initial_app_size == 4 * MIB || initial_app_size == 4 * MIB + 0x20000);
+        char error[160] = {0}, expected[80];
+        cJSON *args = cJSON_CreateObject(), *result = cJSON_CreateObject();
+        cJSON_AddStringToObject(args, "kind", "app");
+        cJSON_AddNumberToObject(args, "image_size", initial_app_size + 1);
         assert(launcher_install(args, result, error, sizeof(error)) == ESP_ERR_INVALID_SIZE);
-        assert(strstr(error, "4194305") && strstr(error, "4194304"));
+        snprintf(expected, sizeof(expected), "Image %u bytes, app slot %u,",
+                 initial_app_size + 1, initial_app_size);
+        assert(strstr(error, expected));
         cJSON_Delete(args);
         cJSON_Delete(result);
         check_file(true, false, true);
@@ -95,6 +105,8 @@ void app_main(void)
         assert(resize(65536, data->size + app->size - 65536, true) != ESP_OK);
         check_file(false, true, false);
         ESP_ERROR_CHECK(resize(5 * MIB, small_fs, true));
+        // The exact same image must boot at the app address of the installed table.
+        ESP_ERROR_CHECK(esp_ota_set_boot_partition(app));
     } else {
         assert(phase <= 2 && app->size == (phase == 1 ? 5 : 4) * MIB);
         assert(esp_ota_get_partition_description(app, &(esp_app_desc_t){0}) == ESP_OK);
