@@ -51,7 +51,7 @@ The build validates sdkconfig options, ELF transport symbols, absence of IPv6 im
 ## Tests
 
 - `npm test` runs the host C tests (`bootloader-hub`, `littlefs-root`) and the Node.js tests for factory partition boundaries, planning and M2M publishing. Requires Node.js 24, a C compiler, `pkg-config`, and `libcjson-dev`.
-- The QEMU resize matrix runs three cold boots each against the new factory layout, the previously published 1 MiB-slot layout and the legacy 2 MiB-slot layout (`esp32s3`, ESP-IDF 5.4.1). Each verifies that tail resizing preserves the installed Launcher prefix and application image.
+- The QEMU matrix runs three Launcher resize cold boots followed by an App cold boot against the new factory layout, the previously published 1 MiB-slot layout and the legacy 2 MiB-slot layout (`esp32s3`, ESP-IDF 5.4.1). It also boots the exact factory-compiled app image using the old 1 MiB-slot table. Each run verifies that tail resizing preserves the installed Launcher prefix and application image, and that the App boots from the installed table's actual address.
 
 ## CI & Release Flow
 

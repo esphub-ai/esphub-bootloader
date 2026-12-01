@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cold-boot the resize probe three times against the same disposable QEMU flash."""
+"""Cold-boot three Launcher resize phases and one App phase on disposable QEMU flash."""
 import argparse
 from pathlib import Path
 import json
@@ -64,7 +64,7 @@ def run(build, qemu, work, table_override=None):
     assert sum(fixed['data']) == len(original), 'Table and compiled flash size differ'
     assert original[table_address:table_address + len(baseline)] == baseline
     assert original[app_start:app_start + len(image)] == image
-    for phase in range(3):
+    for phase in range(4):
         uart = work / f'uart-{phase}.log'
         uart.touch()
         with (work / f'qemu-{phase}.log').open('w+') as stream, subprocess.Popen([
@@ -73,7 +73,7 @@ def run(build, qemu, work, table_override=None):
         ], stdin=subprocess.DEVNULL, stdout=stream, stderr=stream) as proc:
             try:
                 deadline = time.monotonic() + 30
-                mark = f'RESIZE PROBE PASS {phase}'
+                mark = f'RESIZE PROBE PASS {phase}' if phase < 3 else 'APP BOOT PROBE PASS'
                 while time.monotonic() < deadline:
                     output = uart.read_text(errors='replace')
                     if mark in output:

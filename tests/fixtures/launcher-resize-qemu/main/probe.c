@@ -79,8 +79,16 @@ void app_main(void)
     assert(app && data && app->address + app->size == data->address);
     const esp_partition_t *running = esp_ota_get_running_partition();
     assert(running);
-    if (phase == 0) assert(!strcmp(running->label, "launcher_a"));
-    else assert(!strcmp(running->label, "app") && running->address == app->address);
+    if (phase < 3) assert(!strcmp(running->label, "launcher_a"));
+    else {
+        assert(phase == 3 && !strcmp(running->label, "app") && running->address == app->address);
+        assert(app->size == 4 * MIB);
+        assert(esp_ota_get_partition_description(app, &(esp_app_desc_t){0}) == ESP_OK);
+        check_file(false, true, false);
+        printf("APP BOOT PROBE PASS\n");
+        fflush(stdout);
+        return;
+    }
     uint32_t flash;
     ESP_ERROR_CHECK(esp_flash_get_size(NULL, &flash));
     unsigned small_fs = flash - app->address - 5 * MIB;
@@ -105,8 +113,6 @@ void app_main(void)
         assert(resize(65536, data->size + app->size - 65536, true) != ESP_OK);
         check_file(false, true, false);
         ESP_ERROR_CHECK(resize(5 * MIB, small_fs, true));
-        // The exact same image must boot at the app address of the installed table.
-        ESP_ERROR_CHECK(esp_ota_set_boot_partition(app));
     } else {
         assert(phase <= 2 && app->size == (phase == 1 ? 5 : 4) * MIB);
         assert(esp_ota_get_partition_description(app, &(esp_app_desc_t){0}) == ESP_OK);
@@ -117,6 +123,9 @@ void app_main(void)
         if (phase == 1) ESP_ERROR_CHECK(resize(4 * MIB, large_fs, true));
     }
     ESP_ERROR_CHECK(eh_nvs_set_u8("resize_probe", phase + 1));
+    // Resize belongs in Launcher, never in the app's currently executing slot.
+    // After all resize checks, boot the exact same image at the actual app address.
+    if (phase == 2) ESP_ERROR_CHECK(esp_ota_set_boot_partition(app));
     printf("RESIZE PROBE PASS %u\n", phase);
     fflush(stdout);
 }
