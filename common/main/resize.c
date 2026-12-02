@@ -209,7 +209,8 @@ esp_err_t launcher_install(const cJSON *args, cJSON *result, char *error, size_t
     const char *kind = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(args, "kind"));
     const cJSON *image = cJSON_GetObjectItemCaseSensitive(args, "image_size");
     tail_layout_t tl;
-    if (kind && !strcmp(kind, "app") && cJSON_IsNumber(image) && read_tail_layout(&tl, NULL, NULL) &&
+    bool have_layout = read_tail_layout(&tl, NULL, NULL);
+    if (kind && !strcmp(kind, "app") && cJSON_IsNumber(image) && have_layout &&
         image->valuedouble > tl.app_size) {
         snprintf(error, error_len, "Image %lu bytes, app slot %lu, maximum after resize %lu",
                  (unsigned long)image->valuedouble, (unsigned long)tl.app_size,
@@ -233,7 +234,17 @@ esp_err_t launcher_install(const cJSON *args, cJSON *result, char *error, size_t
             return ESP_ERR_INVALID_SIZE;
         }
     }
-    return eh_install_op(args, result, error, error_len);
+    esp_err_t rc = eh_install_op(args, result, error, error_len);
+    if (rc == ESP_OK && result && have_layout) {
+        cJSON *layout = cJSON_CreateObject();
+        if (layout) {
+            if (fill_layout_json(layout, &tl, tl.parts, tl.tail_count))
+                cJSON_AddItemToObject(result, "layout", layout);
+            else
+                cJSON_Delete(layout);
+        }
+    }
+    return rc;
 }
 
 // Convert only our in-progress marker. The existing OTA event delivery code
