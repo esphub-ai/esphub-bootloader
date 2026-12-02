@@ -288,17 +288,27 @@ void reconcile_resize(void)
     cJSON_Delete(marker);
 }
 
-void report_layout(void)
+cJSON *launcher_layout_json(void)
 {
     tail_layout_t tl;
-    if (!read_tail_layout(&tl, NULL, NULL)) return;
+    if (!read_tail_layout(&tl, NULL, NULL)) return NULL;
     cJSON *layout = cJSON_CreateObject();
-    if (!layout) return;
+    if (!layout) return NULL;
     if (!fill_layout_json(layout, &tl, tl.parts, tl.tail_count)) {
         cJSON_Delete(layout);
-        return;
+        return NULL;
     }
-    eh_event_json("ota.layout", layout);
+    return layout;
+}
+
+static const char *resolve_command_id(const cJSON *args)
+{
+    const char *id = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(args, "command_id"));
+    if (id && strlen(id) == 36) return id;
+    const char *cur = eh_current_command_id();
+    if (cur && strlen(cur) == 36) return cur;
+    id = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(args, "transfer_id"));
+    return (id && strlen(id) == 36) ? id : NULL;
 }
 
 static bool image_fits(const esp_partition_t *app, uint32_t size)
@@ -590,8 +600,8 @@ esp_err_t set_layout(const cJSON *args, cJSON *result, char *error, size_t error
         strlcpy(error, "Changing layout erases tail data partitions; pass erase_data=true", error_len);
         return ESP_ERR_INVALID_ARG;
     }
-    const char *id = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(args, "transfer_id"));
-    if (!id || strlen(id) != 36) {
+    const char *id = resolve_command_id(args);
+    if (!id) {
         free(rows);
         return ESP_ERR_INVALID_ARG;
     }
@@ -605,7 +615,7 @@ esp_err_t set_layout(const cJSON *args, cJSON *result, char *error, size_t error
     if (!marker) { free(rows); return ESP_ERR_NO_MEM; }
     char *pending = NULL;
     if (cJSON_AddStringToObject(marker, "kind", "set_layout") &&
-        cJSON_AddStringToObject(marker, "transfer_id", id))
+        cJSON_AddStringToObject(marker, "command_id", id))
         pending = cJSON_PrintUnformatted(marker);
     cJSON_Delete(marker);
     if (!pending) { free(rows); return ESP_ERR_NO_MEM; }
@@ -647,8 +657,8 @@ esp_err_t resize_app(const cJSON *args, cJSON *result, char *error, size_t error
         strlcpy(error, "Installed app exceeds target or is invalid", error_len);
         return ESP_ERR_INVALID_SIZE;
     }
-    const char *id = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(args, "transfer_id"));
-    if (!id || strlen(id) != 36) return ESP_ERR_INVALID_ARG;
+    const char *id = resolve_command_id(args);
+    if (!id) return ESP_ERR_INVALID_ARG;
     // Format the new volume as lfs_format would.
     uint8_t seed[2 * SEED_RECORD];
     littlefs_empty_root(seed, 1, data_size / SECTOR);
@@ -657,7 +667,7 @@ esp_err_t resize_app(const cJSON *args, cJSON *result, char *error, size_t error
     cJSON *marker = cJSON_Duplicate(result, true);
     if (!marker) return ESP_ERR_NO_MEM;
     char *pending = NULL;
-    if (cJSON_AddStringToObject(marker, "kind", "resize_app") && cJSON_AddStringToObject(marker, "transfer_id", id))
+    if (cJSON_AddStringToObject(marker, "kind", "resize_app") && cJSON_AddStringToObject(marker, "command_id", id))
         pending = cJSON_PrintUnformatted(marker);
     cJSON_Delete(marker);
     if (!pending) return ESP_ERR_NO_MEM;

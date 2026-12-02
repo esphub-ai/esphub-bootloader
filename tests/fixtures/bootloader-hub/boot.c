@@ -9,7 +9,7 @@
 #include "bootloader.h"
 
 void app_main(void);
-void report_layout(void) {}
+cJSON *launcher_layout_json(void) { return NULL; }
 void reconcile_resize(void) {}
 esp_err_t launcher_install(const cJSON *a, cJSON *r, char *e, size_t n) { return ESP_OK; }
 esp_err_t resize_app(const cJSON *a, cJSON *r, char *e, size_t n) { return ESP_OK; }
@@ -20,6 +20,9 @@ static char output[96];
 static unsigned selections, consoles, scheduled, wifi;
 static jmp_buf reboot;
 static eh_cmd_handler_t usb_app;
+static eh_layout_provider_t layout_provider;
+
+void eh_set_layout_provider(eh_layout_provider_t fn) { layout_provider = fn; }
 
 esp_err_t eh_nvs_init(void) { return ESP_OK; }
 esp_err_t eh_nvs_set_str(const char *key, const char *value) {
@@ -58,7 +61,7 @@ void usb_console_start(void) { ++consoles; }
 int main(void) {
     hold = bootable = true;
     app_main();
-    assert(!hold && selections == 0 && consoles == 1 && wifi == 1);
+    assert(!hold && selections == 0 && consoles == 1 && wifi == 1 && layout_provider == launcher_layout_json);
     if (!setjmp(reboot)) {
         app_main();
         assert(0 && "next boot should start the app");

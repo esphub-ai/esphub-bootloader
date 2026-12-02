@@ -174,6 +174,7 @@ void esp_rom_md5_update(md5_context_t *c, const void *b, uint32_t l) {}
 void esp_rom_md5_final(uint8_t *d, md5_context_t *c) {}
 void eh_event_json(const char *n, cJSON *d) { cJSON_Delete(d); }
 void eh_schedule_reboot(uint32_t ms) {}
+const char *eh_current_command_id(void) { return ""; }
 char *eh_nvs_get_str_alloc(const char *k) { return NULL; }
 esp_err_t eh_nvs_get_str(const char *k, char *b, size_t l) { return ESP_ERR_NVS_NOT_FOUND; }
 esp_err_t eh_nvs_set_str(const char *k, const char *v) { return ESP_OK; }
@@ -182,7 +183,7 @@ esp_err_t eh_nvs_erase(const char *k) { return ESP_OK; }
 esp_err_t eh_install_op(const cJSON *args, cJSON *data, char *err, size_t errlen) {
   s_install_calls++;
   cJSON_AddStringToObject(data, "kind", cJSON_GetStringValue(cJSON_GetObjectItem(args, "kind")));
-  cJSON_AddStringToObject(data, "transfer_id", cJSON_GetStringValue(cJSON_GetObjectItem(args, "transfer_id")));
+  cJSON_AddStringToObject(data, "command_id", cJSON_GetStringValue(cJSON_GetObjectItem(args, "command_id")));
   return ESP_OK;
 }
 size_t strlcpy(char *dst, const char *src, size_t n) {
@@ -193,9 +194,15 @@ size_t strlcpy(char *dst, const char *src, size_t n) {
 
 int main(void) {
   char err[128] = "";
+  cJSON *hello_layout = launcher_layout_json();
+  assert(cJSON_IsObject(hello_layout));
+  assert(cJSON_GetObjectItem(hello_layout, "app_size_bytes")->valueint == (int)s_app.size);
+  assert(cJSON_GetObjectItem(hello_layout, "data_size_bytes")->valueint == (int)s_data.size);
+  cJSON_Delete(hello_layout);
+
   cJSON *args = cJSON_CreateObject(), *res = cJSON_CreateObject();
   cJSON_AddStringToObject(args, "kind", "app");
-  cJSON_AddStringToObject(args, "transfer_id", "11111111-2222-3333-4444-555555555555");
+  cJSON_AddStringToObject(args, "command_id", "11111111-2222-3333-4444-555555555555");
   cJSON_AddNumberToObject(args, "image_size", 0x100000);
   assert(launcher_install(args, res, err, sizeof(err)) == ESP_OK);
   assert(s_install_calls == 1);

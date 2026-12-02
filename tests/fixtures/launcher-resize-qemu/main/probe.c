@@ -27,7 +27,7 @@ static esp_err_t resize(unsigned size, unsigned data, bool erase)
     cJSON_AddNumberToObject(args, "app_size_bytes", size);
     cJSON_AddNumberToObject(args, "data_size_bytes", data);
     cJSON_AddBoolToObject(args, "erase_littlefs", erase);
-    cJSON_AddStringToObject(args, "transfer_id", id);
+    cJSON_AddStringToObject(args, "command_id", id);
     char error[160] = {0};
     esp_err_t rc = resize_app(args, result, error, sizeof(error));
     cJSON_Delete(result);
@@ -65,7 +65,7 @@ static void check_receipt(unsigned app, unsigned data)
     cJSON *result = cJSON_GetObjectItem(frame, "data");
     assert(cJSON_GetNumberValue(cJSON_GetObjectItem(result, "app_size_bytes")) == app);
     assert(cJSON_GetNumberValue(cJSON_GetObjectItem(result, "data_size_bytes")) == data);
-    assert(!strcmp(cJSON_GetStringValue(cJSON_GetObjectItem(result, "transfer_id")), id));
+    assert(!strcmp(cJSON_GetStringValue(cJSON_GetObjectItem(result, "command_id")), id));
     cJSON_Delete(frame);
     ESP_ERROR_CHECK(eh_nvs_erase(EH_KEY_PENDING));
 }
