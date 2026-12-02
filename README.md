@@ -18,6 +18,13 @@ Shared bootloader sets for [EspHub](https://github.com/esphub-ai/esphub). Every 
 
 The Launcher joins the saved networks. With none saved, or after a minute without a Hub session, it also opens an open hotspot named `EspHub-XXXX` and closes it once the Hub session is up. A phone opens its captive-portal page; scripts and agents send the same JSON operations as the USB console's `EH-WIFI <json>` to `POST http://192.168.4.1/api`. The SDK README ("Bootloader setup hotspot") documents the API.
 
+The Launcher caps Wi-Fi transmit power at 8.5 dBm before its first scan, unless NVS `eh/txq` holds another cap. Full power resets boards with a weak 3.3 V supply, such as the M5Stack Chain DualKey, during association and OTA downloads. The cap is shared with SDK-managed apps.
+
+- **Over MQTT.** Change it with the Hub's `wifi_tx_power` tool.
+- **Over USB.** Change it with `wifi tx_power [<dBm> | default]`.
+- **Safety.** A change during a Hub session is a 60-second trial that reverts by itself if the device loses the Hub. The SDK README ("Transmit power") has the details.
+- **No PHY-level limit.** The Launcher deliberately leaves `CONFIG_ESP_PHY_MAX_WIFI_TX_POWER` at its default, so the runtime cap can be raised as well as lowered.
+
 Launcher networking is IPv4-only, including DNS, Hub MQTT and HTTPS downloads. TLS certificate verification and the common CA bundle remain enabled. Launcher diagnostics retain the operation context and print ESP-IDF errors as hexadecimal codes (for example, `0x103`); the error-name tables are disabled. Existing log levels and normal SDK application diagnostics are unchanged.
 
 ## Factory layout and existing devices
