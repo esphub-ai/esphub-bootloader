@@ -18,6 +18,8 @@ static bool hold, bootable;
 static esp_err_t selection_error = -1;
 static char output[96];
 static unsigned selections, consoles, scheduled, wifi;
+static uint32_t reboot_delay_ms;
+static esp_err_t wifi_error = ESP_OK;
 static jmp_buf reboot;
 static eh_cmd_handler_t usb_app;
 static eh_layout_provider_t layout_provider;
@@ -37,7 +39,7 @@ const esp_partition_t *esp_ota_get_running_partition(void) {
 }
 void esp_restart(void) { longjmp(reboot, 1); }
 esp_err_t eh_select_app(void) { ++selections; return bootable ? ESP_OK : selection_error; }
-void eh_schedule_reboot(uint32_t ms) { ++scheduled; }
+void eh_schedule_reboot(uint32_t ms) { ++scheduled; reboot_delay_ms = ms; }
 void eh_install_reconcile_boot(void) {}
 /* Deliberately no esp_err_to_name stub: Launcher diagnostics must not depend on it. */
 int eh_outf(eh_out_t *out, const char *fmt, ...) {
@@ -55,7 +57,7 @@ esp_err_t eh_cmd_register(const char *name, const char *help, eh_cmd_handler_t f
 esp_err_t eh_op_register(const char *name, eh_op_handler_t fn) { return ESP_OK; }
 esp_err_t eh_install_op(const cJSON *args, cJSON *data, char *err, size_t len) { return ESP_OK; }
 esp_err_t eh_agent_start(void) { return ESP_OK; }
-esp_err_t eh_manage_wifi(void) { ++wifi; return ESP_OK; }
+esp_err_t eh_manage_wifi(void) { ++wifi; return wifi_error; }
 void usb_console_start(void) { ++consoles; }
 
 int main(void) {
@@ -80,4 +82,9 @@ int main(void) {
     assert(!strcmp(output, "No bootable app: 0x12345"));
     bootable = true;
     assert(usb_app(0, NULL, NULL) == 0 && scheduled == 1);
+    /* A Wi-Fi co-processor that does not come up keeps the USB console and retries by restarting. */
+    hold = true;
+    wifi_error = 0x101;
+    app_main();
+    assert(wifi == 3 && consoles == 3 && scheduled == 2 && reboot_delay_ms == 30000);
 }
