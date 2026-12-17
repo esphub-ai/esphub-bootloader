@@ -22,7 +22,8 @@ const digest = (value) =>
 
 export function containerForTarget(target) {
   if (target === "esp32s31") return "espressif/idf:v6.1.1";
-  if (target === "esp32c5" || target === "esp32c61") return "espressif/idf:v5.5.4";
+  if (target === "esp32c5" || target === "esp32c61" || target === "esp32p4")
+    return "espressif/idf:v5.5.4";
   return "espressif/idf:v5.4.1";
 }
 

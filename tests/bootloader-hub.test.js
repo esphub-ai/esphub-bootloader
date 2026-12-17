@@ -29,6 +29,7 @@ test("one-shot bootloader selection and USB app handoff", () => {
         "#include <stdint.h>\ntypedef int esp_err_t;\n#define ESP_OK 0\n#include <assert.h>\n#define ESP_ERROR_CHECK(e) assert((e) == ESP_OK)\nconst char *esp_err_to_name(esp_err_t);\n",
       "esp_partition.h": "typedef struct { char label[17]; } esp_partition_t;\n",
       "esp_system.h": "void esp_restart(void);",
+      "esp_log.h": "#define ESP_LOGE(tag, fmt, ...) ((void)0)\n",
       "esp_ota_ops.h": '#include "esp_partition.h"\nconst esp_partition_t *esp_ota_get_running_partition(void);',
       "esp_http_client.h":
         "typedef struct esp_http_client *esp_http_client_handle_t;\n",

@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 # Each variant uses this file as its project entry point.
 get_filename_component(ESPHUB_BL "${CMAKE_CURRENT_SOURCE_DIR}" NAME)
-if(NOT ESPHUB_BL MATCHES "^([a-z0-9]+)-([0-9]+)mb(-uart|-opi)?$")
+if(NOT ESPHUB_BL MATCHES "^([a-z0-9]+)-([0-9]+)mb(-uart|-opi|-tab5)?$")
     message(FATAL_ERROR "Invalid bootloader target, capacity, or hardware variant.")
 endif()
 set(IDF_TARGET "${CMAKE_MATCH_1}")
@@ -44,7 +44,8 @@ if(NOT CONFIG_EH_LAUNCHER OR
    CONFIG_SPIRAM OR
    (variant_bus STREQUAL "-uart" AND NOT CONFIG_ESP_CONSOLE_UART_DEFAULT) OR
    (IDF_TARGET STREQUAL "esp32s2" AND variant_bus STREQUAL "" AND NOT CONFIG_ESP_CONSOLE_USB_CDC) OR
-   (variant_bus STREQUAL "-opi" AND NOT CONFIG_ESPTOOLPY_FLASHMODE_OPI))
+   (variant_bus STREQUAL "-opi" AND NOT CONFIG_ESPTOOLPY_FLASHMODE_OPI) OR
+   (variant_bus STREQUAL "-tab5" AND NOT CONFIG_ESP32P4_TAB5_C6_BOARD))
     message(FATAL_ERROR "Use a clean sdkconfig for bootloader variant '${ESPHUB_BL}'.")
 endif()
 
@@ -55,3 +56,13 @@ if(CONFIG_LOG_DEFAULT_LEVEL LESS 3)
     target_compile_definitions(${agent_library} PRIVATE LOG_LOCAL_LEVEL=ESP_LOG_INFO)
     target_compile_definitions(${main_library} PRIVATE LOG_LOCAL_LEVEL=ESP_LOG_INFO)
 endif()
+
+# ESP-Hosted and Wi-Fi Remote log every co-processor RPC at INFO, and tag-level filtering is
+# compiled out, so keep only their warnings and errors.
+idf_build_get_property(build_components BUILD_COMPONENTS)
+foreach(component espressif__esp_hosted espressif__esp_wifi_remote)
+    if(component IN_LIST build_components)
+        idf_component_get_property(component_library ${component} COMPONENT_LIB)
+        target_compile_definitions(${component_library} PRIVATE LOG_LOCAL_LEVEL=ESP_LOG_WARN)
+    endif()
+endforeach()

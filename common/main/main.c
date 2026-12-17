@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+#include "esp_log.h"
 #include "esp_system.h"
 #include "esp_ota_ops.h"
 #include "eh_agent.h"
@@ -29,6 +30,7 @@ void app_main(void)
     } else if (eh_select_app() == ESP_OK) {
         esp_restart();
     }
+    launcher_board_init();
 
     ESP_ERROR_CHECK(eh_cmd_register("app", "start the installed application", start_app));
     ESP_ERROR_CHECK(eh_op_register("install", launcher_install));
@@ -36,6 +38,12 @@ void app_main(void)
     ESP_ERROR_CHECK(eh_op_register("set_layout", set_layout));
     eh_set_layout_provider(launcher_layout_json);
     ESP_ERROR_CHECK(eh_agent_start());
-    ESP_ERROR_CHECK(eh_manage_wifi());
+    esp_err_t wifi = eh_manage_wifi();
+    if (wifi != ESP_OK) {
+        /* A Wi-Fi co-processor (ESP-Hosted) may not come up. Keep the USB console for
+         * recovery and retry with a restart instead of aborting into a boot loop. */
+        ESP_LOGE("launcher", "Wi-Fi start failed: 0x%x; restarting in 30 s", (unsigned)wifi);
+        eh_schedule_reboot(30000);
+    }
     usb_console_start();
 }
