@@ -1,0 +1,20 @@
+# esp_wifi_remote accepts any esp_hosted >=2.11. ESP-Hosted 3.1 adds USB host transports gated on
+# the options below, and component manager 2.3 (as shipped in the ESP-IDF 5.5.4 image) needs every
+# option a candidate's rules reference to exist, even though the Launcher pins ESP-Hosted 2.12.12
+# over SDIO. Define them as ESP-Hosted 3.1 does, at 0, so dependency solving finishes. Drop these
+# when the Launcher moves to an ESP-Hosted release that defines them itself.
+if IDF_TARGET_ESP32P4
+
+    config ESP_HOSTED_HOST_USB_CDC_ACM_MANIFEST
+        int
+        default 0
+
+    config ESP_HOSTED_HOST_USB_RNDIS_MANIFEST
+        int
+        default 0
+
+    config ESP_HOSTED_HOST_USB_CHERRYUSB_MANIFEST
+        int
+        default 0
+
+endif
