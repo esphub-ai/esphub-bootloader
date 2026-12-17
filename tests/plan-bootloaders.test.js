@@ -8,7 +8,7 @@ import {
   shouldPromote,
 } from "../scripts/plan-bootloaders.mjs";
 
-test("discoverBootloaders finds all 25 variants and assigns expected ESP-IDF containers", () => {
+test("discoverBootloaders finds all 26 variants and assigns expected ESP-IDF containers", () => {
   const variants = discoverBootloaders("HEAD");
   const names = Object.keys(variants).sort();
   assert.deepEqual(names, [
@@ -25,6 +25,7 @@ test("discoverBootloaders finds all 25 variants and assigns expected ESP-IDF con
     "esp32c6-8mb",
     "esp32c61-16mb",
     "esp32c61-4mb",
+    "esp32p4-16mb-tab5",
     "esp32s2-4mb",
     "esp32s2-4mb-uart",
     "esp32s3-16mb",
@@ -47,6 +48,7 @@ test("discoverBootloaders finds all 25 variants and assigns expected ESP-IDF con
   assert.equal(variants["esp32s3-16mb"].container, "espressif/idf:v5.4.1");
   assert.equal(variants["esp32c5-16mb"].container, "espressif/idf:v5.5.4");
   assert.equal(variants["esp32c61-16mb"].container, "espressif/idf:v5.5.4");
+  assert.equal(variants["esp32p4-16mb-tab5"].container, "espressif/idf:v5.5.4");
   assert.equal(variants["esp32s31-16mb"].container, "espressif/idf:v6.1.1");
   assert.equal(containerForTarget("esp32"), "espressif/idf:v5.4.1");
 });

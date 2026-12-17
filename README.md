@@ -9,7 +9,7 @@ Shared bootloader sets for [EspHub](https://github.com/esphub-ai/esphub). Every 
 ## Layout
 
 - `common/` — shared CMake entrypoint, default sdkconfig, and Launcher sources (`main.c`, `resize.c`, `usb_console.c`, `littlefs_root.h`).
-- `variants/<id>/` — one directory per bootloader profile (`esp32-*`, `esp32c3-*`, `esp32c5-*`, `esp32c6-*`, `esp32c61-*`, `esp32s3-*`, `esp32s31-*`).
+- `variants/<id>/` — one directory per bootloader profile (`esp32-*`, `esp32c3-*`, `esp32c5-*`, `esp32c6-*`, `esp32c61-*`, `esp32p4-*`, `esp32s3-*`, `esp32s31-*`).
 - `partitions/` — 4 MiB, 8 MiB, 16 MiB, and 32 MiB A/B Launcher partition tables.
 - `sdk.version` — pinned [esphub-sdk](https://github.com/esphub-ai/esphub-sdk) git ref (release tag or immutable commit SHA) fetched automatically via CMake `FetchContent`.
 - `scripts/` — build, validation/packaging, CI planning, and Clerk M2M API publishing scripts.
@@ -26,6 +26,14 @@ The Launcher caps Wi-Fi transmit power at 8.5 dBm before its first scan, unless 
 - **No PHY-level limit.** The Launcher deliberately leaves `CONFIG_ESP_PHY_MAX_WIFI_TX_POWER` at its default, so the runtime cap can be raised as well as lowered.
 
 Launcher networking is IPv4-only, including DNS, Hub MQTT and HTTPS downloads. TLS certificate verification and the common CA bundle remain enabled. Launcher diagnostics retain the operation context and print ESP-IDF errors as hexadecimal codes (for example, `0x103`); the error-name tables are disabled. Existing log levels and normal SDK application diagnostics are unchanged.
+
+## ESP32-P4 (M5Stack Tab5)
+
+The ESP32-P4 has no radio. `esp32p4-16mb-tab5` runs the Launcher's Wi-Fi on Tab5's on-board ESP32-C6 through [ESP-Hosted](https://github.com/espressif/esp-hosted-mcu) over 4-bit SDIO (`esp_wifi_remote` 1.6.4, `esp_hosted` 2.12.12, ESP-IDF 5.5.4):
+
+- **Silicon.** Tab5 ships ESP32-P4 revision v1.x, so the variant selects revisions below v3.0 (CPU at 360 MHz). Tab5X (revision v3.x) needs a separate variant.
+- **C6 power and reset.** The Launcher drives `WLAN_PWR_EN` (P0 of the PI4IOE5V6408 at 0x44, I2C SDA GPIO31 / SCL GPIO32) high before Wi-Fi starts. GPIO15 drives the C6 enable directly (high = running), so the variant overrides ESP-Hosted's Tab5 preset, which assumes an active-low reset.
+- **Wi-Fi failure.** If the co-processor does not come up, the Launcher keeps the USB console and restarts after 30 seconds instead of aborting.
 
 ## Factory layout and existing devices
 

@@ -1,0 +1,18 @@
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_EH_BL_PROFILE="esp32p4-16mb-tab5"
+
+# M5Stack Tab5 ships ESP32-P4 revision v1.x. Tab5X (revision v3.x) needs its own build.
+CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y
+
+# The ESP32-P4 has no radio. Wi-Fi runs on the on-board ESP32-C6 through ESP-Hosted over
+# 4-bit SDIO; the board preset sets Tab5's SDIO pins. GPIO15 drives the C6 enable directly
+# (high = running), as in M5Stack's Tab5 firmware, so override the preset's active-low reset.
+CONFIG_SLAVE_IDF_TARGET_ESP32C6=y
+CONFIG_ESP_HOSTED_CP_TARGET_ESP32C6=y
+CONFIG_ESP_HOSTED_SDIO_HOST_INTERFACE=y
+CONFIG_ESP32P4_TAB5_C6_BOARD=y
+CONFIG_ESP_HOSTED_SDIO_RESET_ACTIVE_HIGH=y
+# The Launcher owns the USB console; ESP-Hosted's debug shell commands stay out.
+CONFIG_ESP_HOSTED_CLI_ENABLED=n
+
+CONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_SILENT=y
