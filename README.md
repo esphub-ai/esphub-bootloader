@@ -27,6 +27,10 @@ The Launcher caps Wi-Fi transmit power at 8.5 dBm before its first scan, unless 
 
 Launcher networking is IPv4-only, including DNS, Hub MQTT and HTTPS downloads. TLS certificate verification and the common CA bundle remain enabled. Launcher diagnostics retain the operation context and print ESP-IDF errors as hexadecimal codes (for example, `0x103`); the error-name tables are disabled. Existing log levels and normal SDK application diagnostics are unchanged.
 
+## ESP32-P4 (M5Stack Stamp-P4X + C6)
+
+`esp32p4-16mb-stamp-p4x` targets the [Stamp-P4X S013-X](https://docs.m5stack.com/en/core/Stamp-P4X) (P4 revision 3.x) with the [A172 Stamp-AddOn C6 For P4](https://docs.m5stack.com/en/stamp/Stamp-AddOn_C6_For_P4) installed. The bare module has no Wi-Fi. The Launcher expects ESP-Hosted firmware on the C6 and uses 2.4 GHz Wi-Fi over 4-bit SDIO (CLK 43, CMD 44, D0–D3 45–48, EN 42). The Stamp has no Tab5 power expander. The earlier Stamp-P4 S013 requires a different silicon target.
+
 ## ESP32-P4 (M5Stack Tab5)
 
 The ESP32-P4 has no radio. `esp32p4-16mb-tab5` runs the Launcher's Wi-Fi on Tab5's on-board ESP32-C6 through [ESP-Hosted](https://github.com/espressif/esp-hosted-mcu) over 4-bit SDIO (`esp_wifi_remote` 1.6.4, `esp_hosted` 2.12.12, ESP-IDF 5.5.4):
